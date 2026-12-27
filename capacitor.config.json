@@ -1,0 +1,8 @@
+{
+  "appId": "com.m3u.audioplayer",
+  "appName": "مشغل M3U",
+  "webDir": "www",
+  "server": { "androidScheme": "https", "cleartext": true },
+  "android": { "allowMixedContent": true },
+  "plugins": { "CapacitorHttp": { "enabled": true } }
+}

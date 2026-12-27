@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#07241C">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.png">
+<title>مشغل M3U</title>
+<style>
+  :root{
+    --bg:#07241C; --panel:#0E3B2D; --line:#2A6B52;
+    --gold:#E9B949; --yellow:#F6D24A; --cream:#F3EBD3; --muted:#9DBFAE;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%;margin:0}
+  body{
+    background:var(--bg);color:var(--cream);
+    font-family:"Noto Naskh Arabic","Amiri","Droid Arabic Naskh",system-ui,sans-serif;
+    display:flex;flex-direction:column;overflow:hidden;
+    padding-top:env(safe-area-inset-top);
+    user-select:none;-webkit-user-select:none;
+  }
+  header{padding:14px 18px 10px;text-align:center}
+  h1{margin:0;font-size:24px;color:var(--yellow)}
+  .src{display:flex;gap:10px;padding:0 16px 8px}
+  .src input{
+    flex:1;min-width:0;direction:ltr;text-align:left;
+    background:var(--panel);color:var(--cream);font:inherit;font-size:16px;
+    border:1.5px solid var(--line);border-radius:12px;padding:12px 14px;
+    user-select:text;-webkit-user-select:text;
+  }
+  .src input::placeholder{color:#6f9a87}
+  .src input:focus-visible,.src button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+  .btn{
+    background:linear-gradient(180deg,var(--yellow),var(--gold));color:#0B3B2E;
+    border:0;border-radius:12px;padding:0 18px;font:inherit;font-size:17px;font-weight:700;cursor:pointer;
+  }
+  .btn:active{transform:scale(.96)}
+  .btn[disabled]{opacity:.55}
+  #status{padding:2px 20px 8px;font-size:14px;color:var(--muted);min-height:26px}
+  #status.err{color:#ffb4a8}
+  #status.ok{color:var(--yellow)}
+
+  #list{flex:1;overflow-y:auto;margin:0;padding:0 12px 12px;list-style:none;-webkit-overflow-scrolling:touch}
+  #list li{
+    display:flex;align-items:center;gap:12px;padding:13px 14px;margin-bottom:8px;
+    background:var(--panel);border:1.5px solid transparent;border-radius:12px;cursor:pointer;
+  }
+  #list li .n{width:30px;text-align:center;color:var(--muted);font-size:14px;flex:none}
+  #list li .t{flex:1;min-width:0;font-size:17px;line-height:1.5;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+  #list li.active{border-color:var(--gold);background:#134A39}
+  #list li.active .n,#list li.active .t{color:var(--yellow)}
+  #list li.bad{opacity:.45}
+  .eq{display:none;gap:3px;align-items:flex-end;height:16px;flex:none}
+  .eq i{width:3px;background:var(--gold);border-radius:2px;height:5px}
+  li.active.playing .eq{display:flex}
+  li.active.playing .eq i{animation:eq 1s ease-in-out infinite}
+  li.active.playing .eq i:nth-child(2){animation-delay:.25s}
+  li.active.playing .eq i:nth-child(3){animation-delay:.5s}
+  @keyframes eq{0%,100%{height:4px}50%{height:16px}}
+  @media (prefers-reduced-motion:reduce){li.active.playing .eq i{animation:none;height:10px}}
+  .empty{padding:40px 24px;text-align:center;color:var(--muted);font-size:17px;line-height:1.9;white-space:pre-line}
+
+  #bar{
+    background:var(--panel);border-top:2px solid var(--gold);
+    padding:12px 18px calc(12px + env(safe-area-inset-bottom));
+  }
+  #cur{font-size:17px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:26px}
+  .seek{display:flex;align-items:center;gap:10px;direction:ltr;margin:6px 0 2px;font-size:13px;color:var(--muted)}
+  .seek.hide{visibility:hidden}
+  .ctl{display:flex;align-items:center;justify-content:center;gap:22px;margin:6px 0 4px;direction:ltr}
+  .ctl button{background:none;border:0;color:var(--gold);width:48px;height:48px;border-radius:50%;display:grid;place-items:center;cursor:pointer}
+  .ctl button svg{width:30px;height:30px;fill:currentColor}
+  .ctl button:focus-visible{outline:3px solid var(--cream)}
+  .ctl #play{width:64px;height:64px;background:radial-gradient(circle at 35% 30%,var(--yellow),var(--gold) 70%);color:#0B3B2E}
+  .ctl #play svg{width:34px;height:34px}
+  #play .i-pause{display:none}
+  .playing #play .i-play{display:none}
+  .playing #play .i-pause{display:block}
+  .vol{display:flex;align-items:center;gap:12px;direction:ltr}
+  .vol svg{width:22px;height:22px;fill:var(--gold);flex:none}
+
+  input[type=range]{flex:1;min-width:0;-webkit-appearance:none;appearance:none;height:28px;background:transparent;margin:0}
+  input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;
+    background:linear-gradient(to right,var(--gold) var(--v,0%),var(--line) var(--v,0%))}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:24px;border-radius:50%;
+    background:var(--yellow);border:3px solid var(--bg);margin-top:-9px;box-shadow:0 0 0 2px var(--gold)}
+</style>
+</head>
+<body>
+  <header><h1>مشغل M3U</h1></header>
+
+  <div class="src">
+    <input id="url" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false"
+           placeholder="https://example.com/list.m3u" aria-label="رابط ملف M3U">
+    <button id="load" class="btn">تحميل</button>
+  </div>
+  <div id="status" role="status">أدخل رابط ملف M3U ثم اضغط تحميل</div>
+
+  <ul id="list"></ul>
+
+  <section id="bar" aria-label="المشغل">
+    <div id="cur">لم يتم اختيار مقطع</div>
+    <div class="seek hide" id="seekRow">
+      <span id="tCur">0:00</span>
+      <input id="seek" type="range" min="0" max="1000" value="0" aria-label="التقدم">
+      <span id="tDur">0:00</span>
+    </div>
+    <div class="ctl">
+      <button id="prev" aria-label="السابق"><svg viewBox="0 0 24 24"><path d="M6 6h2.5v12H6V6zm3.5 6l9 6V6l-9 6z"/></svg></button>
+      <button id="play" aria-label="تشغيل / إيقاف">
+        <svg class="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg>
+        <svg class="i-pause" viewBox="0 0 24 24"><rect x="6" y="5" width="4.2" height="14" rx="1.2"/><rect x="13.8" y="5" width="4.2" height="14" rx="1.2"/></svg>
+      </button>
+      <button id="next" aria-label="التالي"><svg viewBox="0 0 24 24"><path d="M15.5 6H18v12h-2.5V6zM5.5 18l9-6-9-6v12z"/></svg></button>
+    </div>
+    <div class="vol">
+      <svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 4V5L7 9H3zm13.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/></svg>
+      <input id="vol" type="range" min="0" max="100" value="80" aria-label="مستوى الصوت">
+    </div>
+  </section>
+
+  <script>
+  (function(){
+    var $ = function(id){ return document.getElementById(id); };
+    var urlEl=$("url"), loadBtn=$("load"), statusEl=$("status"), listEl=$("list");
+    var curEl=$("cur"), playBtn=$("play"), prevBtn=$("prev"), nextBtn=$("next");
+    var seek=$("seek"), seekRow=$("seekRow"), tCur=$("tCur"), tDur=$("tDur"), vol=$("vol");
+
+    var tracks=[], idx=-1, wantPlay=false, errRun=0, retryTimer=null, retries=0;
+    var audio=new Audio(); audio.preload="none";
+
+    function store(k,v){ try{localStorage.setItem(k,v);}catch(e){} }
+    function load(k){ try{return localStorage.getItem(k);}catch(e){return null;} }
+    function say(t,cls){ statusEl.textContent=t; statusEl.className=cls||""; }
+    function fmt(s){ if(!isFinite(s)||s<0) return "0:00"; s=Math.floor(s); var m=Math.floor(s/60), r=s%60; return m+":"+(r<10?"0":"")+r; }
+    function fill(el){ el.style.setProperty("--v", (el.max>0? (el.value/el.max*100):0)+"%"); }
+
+    /* ---------- M3U ---------- */
+    function nameFromUrl(u){
+      try{
+        var p=decodeURIComponent(u.split("?")[0].split("#")[0]).replace(/\/+$/,"");
+        var last=p.substring(p.lastIndexOf("/")+1) || p;
+        return last.replace(/\.[A-Za-z0-9]{2,5}$/,"").replace(/[_]+/g," ").trim() || u;
+      }catch(e){ return u; }
+    }
+    function resolve(base,u){
+      if(/^[a-z][a-z0-9+.-]*:\/\//i.test(u)) return u;
+      try{ return new URL(u,base).href; }catch(e){ return u; }
+    }
+    function parseM3U(text,base){
+      text=text.replace(/^\uFEFF/,"");
+      var out=[], title=null;
+      text.split(/\r?\n/).forEach(function(raw){
+        var line=raw.trim();
+        if(!line) return;
+        if(/^#EXTINF/i.test(line)){
+          var c=line.indexOf(",");
+          title = c>-1 ? line.substring(c+1).trim() : "";
+          if(!title){ var m=line.match(/tvg-name="([^"]*)"/i); title=m?m[1]:""; }
+          return;
+        }
+        if(line.charAt(0)==="#") return;
+        var u=resolve(base,line);
+        out.push({ title: title || nameFromUrl(u), url: u });
+        title=null;
+      });
+      return out;
+    }
+
+    async function fetchText(u){
+      var timeout=new Promise(function(_,rej){ setTimeout(function(){ rej(new Error("انتهت مهلة الاتصال")); },25000); });
+      var req=(async function(){
+        var r=await fetch(u);
+        if(!r.ok) throw new Error("خطأ في التحميل ("+r.status+")");
+        return await r.text();
+      })();
+      return Promise.race([req,timeout]);
+    }
+
+    async function loadPlaylist(){
+      var u=urlEl.value.trim();
+      if(!u){ say("أدخل رابط ملف M3U أولا","err"); urlEl.focus(); return; }
+      if(!/^https?:\/\//i.test(u)) u="https://"+u;
+      urlEl.value=u;
+      loadBtn.disabled=true; say("جارٍ تحميل القائمة…");
+      try{
+        var text=await fetchText(u);
+        if(/<html/i.test(text.slice(0,500))) throw new Error("الرابط لا يشير إلى ملف M3U");
+        var list=parseM3U(text,u);
+        if(!list.length) throw new Error("لم يتم العثور على أي مقطع في الملف");
+        stopAll();
+        tracks=list; idx=-1; errRun=0;
+        store("m3u_url",u);
+        render();
+        say("تم تحميل "+list.length+" مقطع","ok");
+      }catch(e){
+        say((e && e.message) ? e.message : "تعذّر تحميل الملف","err");
+      }finally{ loadBtn.disabled=false; }
+    }
+
+    /* ---------- list ---------- */
+    function render(){
+      listEl.innerHTML="";
+      if(!tracks.length){
+        var d=document.createElement("div"); d.className="empty";
+        d.textContent="لا توجد مقاطع بعد.\nألصق رابط ملف M3U في الأعلى ثم اضغط «تحميل».";
+        listEl.appendChild(d); return;
+      }
+      tracks.forEach(function(t,i){
+        var li=document.createElement("li"); li.dataset.i=i;
+        var n=document.createElement("span"); n.className="n"; n.textContent=i+1;
+        var tt=document.createElement("span"); tt.className="t"; tt.textContent=t.title;
+        var eq=document.createElement("span"); eq.className="eq"; eq.innerHTML="<i></i><i></i><i></i>";
+        if(t.bad) li.classList.add("bad");
+        li.appendChild(n); li.appendChild(tt); li.appendChild(eq);
+        li.addEventListener("click",function(){ playIndex(i); });
+        listEl.appendChild(li);
+      });
+      mark();
+    }
+    function mark(){
+      var items=listEl.querySelectorAll("li");
+      for(var k=0;k<items.length;k++){
+        items[k].classList.toggle("active",k===idx);
+        items[k].classList.toggle("playing",k===idx && wantPlay && !audio.paused);
+      }
+      document.body.classList.toggle("playing",wantPlay);
+      var a=listEl.querySelector("li.active"); if(a && a.scrollIntoView) a.scrollIntoView({block:"nearest"});
+    }
+
+    /* ---------- foreground service (background playback) ---------- */
+    var P=(window.Capacitor&&window.Capacitor.Plugins)?window.Capacitor.Plugins:{};
+    var FS=P.ForegroundService||null, fsOn=false;
+    function cname(){ return (idx>=0&&tracks[idx])?tracks[idx].title:"مشغل M3U"; }
+    async function fsStart(){
+      if(!FS) return;
+      try{ if(FS.requestPermissions) await FS.requestPermissions(); }catch(e){}
+      try{ await FS.startForegroundService({id:7002,title:"مشغل M3U",body:cname(),smallIcon:"ic_stat_radio"}); fsOn=true; }catch(e){ console.log(e); }
+    }
+    async function fsUpdate(){
+      if(!FS||!fsOn) return;
+      try{ await FS.updateForegroundService({id:7002,title:"مشغل M3U",body:cname(),smallIcon:"ic_stat_radio"}); }catch(e){}
+    }
+    async function fsStop(){
+      if(!FS||!fsOn) return;
+      try{ await FS.stopForegroundService(); }catch(e){}
+      fsOn=false;
+    }
+
+    function mediaSession(){
+      if(!("mediaSession" in navigator)) return;
+      try{
+        navigator.mediaSession.metadata=new MediaMetadata({title:cname(),artist:"مشغل M3U"});
+        navigator.mediaSession.setActionHandler("play",resume);
+        navigator.mediaSession.setActionHandler("pause",pause);
+        navigator.mediaSession.setActionHandler("previoustrack",prev);
+        navigator.mediaSession.setActionHandler("nexttrack",next);
+      }catch(e){}
+    }
+
+    /* ---------- playback ---------- */
+    function playIndex(i){
+      if(i<0||i>=tracks.length) return;
+      idx=i; wantPlay=true; retries=0; clearTimeout(retryTimer);
+      curEl.textContent=tracks[i].title;
+      say("جارٍ الاتصال…");
+      audio.src=tracks[i].url;
+      var p=audio.play(); if(p&&p.catch) p.catch(function(){});
+      mark(); mediaSession(); if(fsOn) fsUpdate(); else fsStart();
+    }
+    function pause(){
+      wantPlay=false; clearTimeout(retryTimer); audio.pause(); mark(); say("متوقف مؤقتا"); fsStop();
+    }
+    function resume(){
+      if(idx<0){ if(tracks.length) playIndex(0); return; }
+      wantPlay=true;
+      if(!audio.src){ playIndex(idx); return; }
+      var p=audio.play(); if(p&&p.catch) p.catch(function(){});
+      mark(); fsStart();
+    }
+    function stopAll(){
+      wantPlay=false; clearTimeout(retryTimer);
+      audio.pause(); audio.removeAttribute("src"); audio.load();
+      curEl.textContent="لم يتم اختيار مقطع"; seekRow.classList.add("hide"); mark(); fsStop();
+    }
+    function next(){ if(tracks.length) playIndex(idx+1<tracks.length?idx+1:0); }
+    function prev(){
+      if(!tracks.length) return;
+      if(audio.currentTime>4 && isFinite(audio.duration)){ audio.currentTime=0; return; }
+      playIndex(idx-1>=0?idx-1:tracks.length-1);
+    }
+
+    playBtn.addEventListener("click",function(){ wantPlay?pause():resume(); });
+    nextBtn.addEventListener("click",next);
+    prevBtn.addEventListener("click",prev);
+
+    audio.addEventListener("playing",function(){ errRun=0; retries=0; say("يعمل الآن","ok"); mark(); });
+    audio.addEventListener("pause",function(){
+      mark();
+      // إن أوقفه النظام وحده، نعيد التشغيل
+      if(wantPlay && audio.src && !audio.ended){
+        setTimeout(function(){ if(wantPlay&&audio.paused&&!audio.ended){ var p=audio.play(); if(p&&p.catch) p.catch(function(){}); } },400);
+      }
+    });
+    audio.addEventListener("waiting",function(){ if(wantPlay) say("جارٍ التحميل…"); });
+    audio.addEventListener("ended",function(){ if(wantPlay) next(); });
+    audio.addEventListener("error",function(){
+      if(!wantPlay) return;
+      if(retries<2){
+        retries++; say("إعادة المحاولة… ("+retries+")");
+        retryTimer=setTimeout(function(){
+          if(!wantPlay) return;
+          audio.src=tracks[idx].url; var p=audio.play(); if(p&&p.catch) p.catch(function(){});
+        },2000);
+        return;
+      }
+      tracks[idx].bad=true; errRun++;
+      var li=listEl.querySelector('li[data-i="'+idx+'"]'); if(li) li.classList.add("bad");
+      if(errRun>=tracks.length){ wantPlay=false; say("تعذّر تشغيل المقاطع","err"); mark(); fsStop(); return; }
+      say("تعذّر تشغيل هذا المقطع، ننتقل للتالي","err");
+      retryTimer=setTimeout(next,1200);
+    });
+    document.addEventListener("visibilitychange",function(){
+      if(wantPlay&&audio.paused&&audio.src){ var p=audio.play(); if(p&&p.catch) p.catch(function(){}); }
+    });
+
+    /* ---------- seek & time ---------- */
+    var seeking=false;
+    audio.addEventListener("loadedmetadata",function(){
+      var fin=isFinite(audio.duration)&&audio.duration>0;
+      seekRow.classList.toggle("hide",!fin);
+      tDur.textContent=fin?fmt(audio.duration):"0:00";
+    });
+    audio.addEventListener("timeupdate",function(){
+      if(seeking||!isFinite(audio.duration)||audio.duration<=0) return;
+      tCur.textContent=fmt(audio.currentTime);
+      seek.value=Math.round(audio.currentTime/audio.duration*1000); fill(seek);
+    });
+    seek.addEventListener("input",function(){
+      seeking=true; fill(seek);
+      if(isFinite(audio.duration)) tCur.textContent=fmt(seek.value/1000*audio.duration);
+    });
+    seek.addEventListener("change",function(){
+      if(isFinite(audio.duration)) audio.currentTime=seek.value/1000*audio.duration;
+      seeking=false;
+    });
+
+    /* ---------- volume ---------- */
+    var v0=parseInt(load("vol"),10); if(isNaN(v0)) v0=80;
+    vol.value=v0; audio.volume=v0/100; fill(vol);
+    vol.addEventListener("input",function(){ audio.volume=vol.value/100; fill(vol); store("vol",vol.value); });
+
+    /* ---------- init ---------- */
+    loadBtn.addEventListener("click",loadPlaylist);
+    urlEl.addEventListener("keydown",function(e){ if(e.key==="Enter"){ e.preventDefault(); urlEl.blur(); loadPlaylist(); } });
+    var saved=load("m3u_url");
+    render(); fill(seek);
+    if(saved){ urlEl.value=saved; loadPlaylist(); }
+
+    if(P.App&&P.App.addListener){ P.App.addListener("backButton",function(){ P.App.minimizeApp(); }); }
+  })();
+  </script>
+</body>
+</html>

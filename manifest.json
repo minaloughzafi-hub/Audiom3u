@@ -1,0 +1,13 @@
+{
+  "name": "مشغل M3U",
+  "short_name": "مشغل M3U",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "index.html",
+  "display": "standalone",
+  "background_color": "#07241C",
+  "theme_color": "#07241C",
+  "icons": [
+    { "src": "icon.png", "sizes": "1024x1024", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
